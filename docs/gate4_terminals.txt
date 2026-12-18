@@ -1,0 +1,34 @@
+# Gate 4 terminals: the bringup that worked on 2026-12-01.
+# Replaces runbook step 0.2's bench env (ROS_LOCALHOST_ONLY=1 + cyclonedds_bench.xml), which cannot
+# see the XRCE agent: PX4 then receives no EV.
+# Paste each block into its own terminal. Vehicle still for 60 s after T1 starts.
+
+# ---------- T1: the stack (agent + Livox + FAST-LIO + EV bridge) ----------
+source ~/colcon_ws/install/setup.bash
+unset ROS_LOCALHOST_ONLY CYCLONEDDS_URI
+ros2 launch drone_bringup gate3_fusion.launch.py \
+  serial_dev:=/dev/serial/by-id/usb-FTDI_TTL232RG-VSW3V3_FTADW2E6-if00-port0
+# Expect within ~20 s: "establish_session ... session established".
+# If it never appears: reboot the FC (QGC > Vehicle Setup > Parameters > Tools > Reboot Vehicle).
+# PX4's client stays attached to a dead agent after any T1 restart.
+
+# ---------- T2: EV guard status ----------
+source ~/colcon_ws/install/setup.bash
+unset ROS_LOCALHOST_ONLY CYCLONEDDS_URI
+ros2 daemon stop
+ros2 topic echo --no-daemon /px4_odom_bridge/status
+# FORWARDING rejected=0 = healthy. STALE = no LIO for > 1 s: land. BLOCKED = EV stopped for good: land,
+# then restart T1 (and reboot the FC).
+
+# ---------- T3: LIO position ----------
+source ~/colcon_ws/install/setup.bash
+unset ROS_LOCALHOST_ONLY CYCLONEDDS_URI
+ros2 topic echo --no-daemon /Odometry --field pose.pose.position
+# Note the motors-off values before arming.
+
+# ---------- Notes ----------
+# - Always unset BEFORE the first ros2 command in a terminal, then "ros2 daemon stop" once; a daemon
+#   started under other settings makes topics look unpublished ("does not appear to be published yet").
+# - "Dropping LIO odometry: stamp age ..." only in the first 5 s after start is normal.
+# - LiDAR runs off the flight battery: after a battery swap restart T1 and reboot the FC.
+# - Lab WiFi roaming can break DDS mid-session with this env; if topics vanish, restart T1.
