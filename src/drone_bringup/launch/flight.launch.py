@@ -57,7 +57,7 @@ def generate_launch_description():
         "'", explorer, "' == 'true' and not ('", as2, "' == 'true' and '", mapping,
         "' == 'true')"])
     return LaunchDescription([
-        DeclareLaunchArgument('serial_dev', default_value='/dev/ttyTHS1'),
+        DeclareLaunchArgument('serial_dev', default_value='/dev/serial/by-id/usb-FTDI_TTL232RG-VSW3V3_FTADW2E6-if00-port0'),
         DeclareLaunchArgument(
             'venue_params', default_value=os.path.join(cfg, 'venue_params.yaml')),
         DeclareLaunchArgument('as2', default_value='false'),

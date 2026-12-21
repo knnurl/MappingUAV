@@ -1,9 +1,9 @@
 # filepath: src/drone_bringup/launch/gate1_bridge.launch.py
 """Gate 1: bring up the Micro XRCE-DDS agent on the Pixhawk 6C TELEM2 serial link.
 
-Wiring assumption [MEASURE/VERIFY]: Pixhawk TELEM2 <-> Jetson 40-pin UART1
-(/dev/ttyTHS1, pins 8 TXD / 10 RXD, 3.3V, TX->RX crossed, common GND).
-If a USB-serial adapter is used instead, override serial_dev at launch.
+Wiring: Pixhawk TELEM2 <-> FTDI USB-serial cable (3.3 V, TX->RX crossed, common GND),
+the default serial_dev below (cable replaced 2026-10; Gate 1 used FTCKEJ6W). The Jetson
+40-pin UART (/dev/ttyTHS1) was silent at Gate 1. Override serial_dev for another adapter.
 """
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, ExecuteProcess
@@ -15,7 +15,7 @@ def generate_launch_description():
     baud = LaunchConfiguration('baud')
 
     return LaunchDescription([
-        DeclareLaunchArgument('serial_dev', default_value='/dev/ttyTHS1'),
+        DeclareLaunchArgument('serial_dev', default_value='/dev/serial/by-id/usb-FTDI_TTL232RG-VSW3V3_FTADW2E6-if00-port0'),
         DeclareLaunchArgument('baud', default_value='921600'),
 
         ExecuteProcess(

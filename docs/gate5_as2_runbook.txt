@@ -133,10 +133,10 @@ K2  Offboard exit, disarm and restart (patched behaviour).
     RULE: restart the AS2 stack (T3) between every flight and after any
     offboard exit or disarm.
 
-K3  drone-xrce-agent.service (wp-g-ops) hard-codes --dev /dev/ttyTHS1. The
-    link today is the FTDI cable
-    (/dev/serial/by-id/usb-FTDI_TTL232R-3V3_FTCKEJ6W-if00-port0).
-    Fix the unit, or rewire TELEM2 to the 40-pin UART, before Part E.
+K3  RESOLVED on wp-h-sim: drone-xrce-agent.service takes --dev ${DRONE_SERIAL_DEV}.
+    The link is the FTDI cable, replaced since Gate 1:
+    /dev/serial/by-id/usb-FTDI_TTL232RG-VSW3V3_FTADW2E6-if00-port0
+    (2026-12-21). Set DRONE_SERIAL_DEV to it before Part E.
 
 K4  bench_box.py waypoints are ABSOLUTE in the AS2 earth frame (go_to
     default frame_id 'earth', as2_python_api go_to_module.py:177), not
@@ -149,13 +149,14 @@ K5  Nothing consumes /geofence/hover_request at Gate 5 (no subscriber on
     wp-b-as2). A soft breach only raises an alert. The hard action
     (NAV_LAND on /fmu/in/vehicle_command) does not depend on AS2.
 
-K6  RC parameters in docs/px4pro_params.txt:
-    RC_MAP_KILL_SW 0 (no kill switch mapped).
-    COM_RC_OVERRIDE 1: stick override in auto modes only (bit 0), NOT in
-    Offboard (bit 1), confirmed in PX4 v1.15.0 source (commander_params.c,
-    Commander.cpp). Sticks never take the vehicle out of Offboard.
-    COM_FLTMODE1/4/6 = 8/1/4: confirm in QGC which slot, if any, is POSITION.
-    Covered by B2-B4.
+K6  RC parameters, UPDATED 2026-12-21 (docs/px4_params_2026-12-21_final.params,
+    docs/param_changes_2026-12-01.md): RC_MAP_KILL_SW 6 (tested 2026-12-01);
+    COM_FLTMODE1/4/6 = Stabilized / Altitude / Position on RC7; RC8 = Offboard
+    switch (RC_MAP_OFFB_SW 8, calibration still default: check it in QGC Radio).
+    COM_RC_OVERRIDE 3: stick movement NOW takes the vehicle out of Offboard as
+    well as auto modes (bit 1 set). COM_OBL_RC_ACT 1: on Offboard loss
+    (setpoints stop for COM_OF_LOSS_T 1 s) PX4 falls back to ALTITUDE.
+    Covered by B2-B4 and C5.
 
 K7  AS2 1.1.3 has no hover behaviour (motion behaviours: takeoff, go_to,
     follow_path, land). At Gate 5, "hover" means the controller holding its
@@ -214,16 +215,21 @@ PART A: SOFTWARE PRECONDITIONS (agent prepares, operator ticks)
 ==========================================================================
 PART B: VEHICLE AND PEOPLE
 ==========================================================================
-[ ] B1 docs/gate4_prep_checklist.txt still true today (tether, props,
-       vibration, envelope parameters re-read from the FC).
+[ ] B1 docs/gate4_prep_checklist.txt still true today (props, vibration,
+       envelope parameters re-read from the FC). No tether: operator decision
+       2026-12-21, as for the Gate 4 flights. Clear area >= 5 x 5 m, 3 m ceiling,
+       nobody inside it.
 [ ] B2 Kill switch mapped (RC_MAP_KILL_SW != 0) and tested disarmed this
        session: motors stop at once.
-[ ] B3 Mode switch has POSITION, and the pilot flew the Gate 4 tethered hover
-       in it.
-[ ] B4 Takeover procedure agreed: pilot flips to POSITION; if in any doubt,
-       kill switch. Do not rely on stick movement to leave Offboard (K6).
-[ ] B5 Tether per Gate 4 with enough slack to reach all bench_box corners
-       (±1.0 m) without pulling.
+[ ] B3 Mode switch has POSITION, and the pilot flew the Gate 4 hover in it
+       (free flight, 2026-12-21, docs/gate4_verification_2026-12-21.md).
+[ ] B4 Takeover procedure agreed: pilot flips RC8 off / RC7 to POSITION; since
+       2026-12-21 moving the sticks also leaves Offboard (K6). If in any doubt,
+       kill switch.
+[ ] B5 No tether (operator, 2026-12-21). Containment is the geofence watchdog:
+       box 4 x 4 x 2.5 m centred on the takeoff mark (geofence.yaml: x, y ±2.0 m,
+       ceiling 2.5 m; soft band 0.5 m, so OK interior ±1.5 m), plus the pilot
+       on RC6. bench_box corners (±1.0 m) are inside the OK interior.
 [ ] B6 Roles: PILOT (RC; sole authority to abort, no discussion), GROUND
        OPERATOR (terminals, /geofence/state, platform log), RECORDER.
 [ ] B7 FC powered at least 5 min before Part C (timesync warm-up, Gate 1).
@@ -231,11 +237,16 @@ PART B: VEHICLE AND PEOPLE
        starts (K4).
 
 ==========================================================================
-TERMINALS (every terminal: source ~/colcon_ws/install/setup.bash;
-check `echo $ROS_DOMAIN_ID` prints 0)
+TERMINALS. Every terminal first runs (as docs/gate4_terminals.txt; the bench
+DDS env cannot see the XRCE agent):
+    source ~/colcon_ws/install/setup.bash
+    unset ROS_LOCALHOST_ONLY CYCLONEDDS_URI
+    echo $ROS_DOMAIN_ID      # must print 0 or nothing
+and once per session, after the unset: ros2 daemon stop
 ==========================================================================
 T1  ros2 launch drone_bringup gate3_fusion.launch.py \
-      serial_dev:=/dev/serial/by-id/usb-FTDI_TTL232R-3V3_FTCKEJ6W-if00-port0
+      serial_dev:=/dev/serial/by-id/usb-FTDI_TTL232RG-VSW3V3_FTADW2E6-if00-port0
+    Wait for "session established"; if absent after ~20 s, reboot the FC.
 T2  (after /Odometry is up) ros2 run geofence_watchdog watchdog_node \
       --ros-args --params-file ~/colcon_ws/src/drone_bringup/config/geofence.yaml \
       -p require_streams_after_s:=10.0
@@ -243,6 +254,7 @@ T2  (after /Odometry is up) ros2 run geofence_watchdog watchdog_node \
 T3  ros2 launch drone_bringup gate5_as2.launch.py
     Restart between every flight (K2).
 T4  bash ~/colcon_ws/scripts/flight_log_session.sh   (A6)
+    (or ~/colcon_ws/scripts/flight_bag.sh NAME [--map] for the Gate 4 topic set)
 PX4 console: QGC MAVLink console (QGC's own USB link to the FC).
 
 ==========================================================================
@@ -312,7 +324,7 @@ C6  Watchdog in the loop
     docs/gate7_watchdog_trip_runbook.txt.)
 
 ==========================================================================
-PART D: PROPS ON, TETHERED
+PART D: PROPS ON, FREE FLIGHT IN THE GEOFENCE (no tether, operator 2026-12-21)
 ==========================================================================
 BEFORE EVERY FLIGHT
 [ ] T1, T2, T4 running; T3 freshly restarted; vehicle on the mark (K4).
