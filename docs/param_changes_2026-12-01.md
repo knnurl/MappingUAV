@@ -64,3 +64,19 @@ To recover: power-cycle the drone radio (TELEM1 unplug 5 s, or FC power cycle), 
 (solid green = linked), then look for the link with the ground radio on 77; if absent, try 25.
 If still nothing, connect the drone radio straight to the Jetson (USB or FTDI) and read `ATI5`.
 The other ground radio DU0E6F4P needs NETID 77 too before it can talk to this drone.
+
+## 2026-12-21
+
+Dump `docs/px4_params_2026-12-21.params` (over USB, before the change below): `param_check.py` 0 of 36 differ.
+Changed since 2026-12-01 by someone other than this log: `PWM_MAIN_MIN1-4` 1150 -> **1130** (idle tuned down),
+accelerometer re-calibrated (`CAL_ACC0_*OFF`), `PUBLISH_FLOW 1` appeared. `SENS_BOARD_X/Y_OFF` still 0 (Level
+Horizon not yet done).
+
+| Parameter | Before | After | Why | To revert |
+|---|---|---|---|---|
+| `COM_LOW_BAT_ACT` | 0 (warn only) | **2** (Land mode at critical) | operator: land at critically low battery instead of warning only | `param set COM_LOW_BAT_ACT 0` |
+| Level Horizon (QGC) | `SENS_BOARD_X/Y_OFF` 0 / 0 | **0.451 / -0.732** | operator calibrated on a spirit-levelled surface; attitude at rest now roll -0.05, pitch 0.00 deg (was +1.1 / -1.4) | re-run Level Horizon, or set both to 0 |
+| `COM_OBL_RC_ACT` | 0 (Position) | **1** (Altitude) | operator: on Offboard loss the Jetson (and EV) is likely gone, so fall back to Altitude, not a possibly drifting Position hold | `param set COM_OBL_RC_ACT 0` |
+| `COM_RC_OVERRIDE` | 1 (sticks override auto modes) | **3** (also override Offboard) | operator: stick movement takes control back from the Jetson in Offboard too | `param set COM_RC_OVERRIDE 1` |
+
+Thresholds unchanged: low 15 % (warning), critical 7 % (lands), emergency 5 %. Verified by read-back while disarmed.

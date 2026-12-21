@@ -1,0 +1,25 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Image
+      Name: D435 colour
+      Enabled: true
+      Topic:
+        Value: /camera/camera/color/image_raw
+        Depth: 1
+        Durability Policy: Volatile
+        Reliability Policy: Best Effort
+        History Policy: Keep Last
+      Normalize Range: true
+  Global Options:
+    Fixed Frame: camera_link
+    Background Color: 30; 30; 30
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+Window Geometry:
+  Width: 900
+  Height: 700

@@ -26,6 +26,26 @@ unset ROS_LOCALHOST_ONLY CYCLONEDDS_URI
 ros2 topic echo --no-daemon /Odometry --field pose.pose.position
 # Note the motors-off values before arming.
 
+# ---------- T4: flight bag (start on the ground, before arming; Ctrl-C after disarm) ----------
+source ~/colcon_ws/install/setup.bash
+unset ROS_LOCALHOST_ONLY CYCLONEDDS_URI
+ros2 bag record -o ~/flight_logs/gate4_<date>_<n> /Odometry /fmu/out/vehicle_odometry \
+  /fmu/out/vehicle_local_position /fmu/out/vehicle_status /fmu/out/vehicle_status_v1 \
+  /px4_odom_bridge/status /px4_odom_bridge/state
+# Score a Gate 4 hover afterwards (best 120 s in POSITION, +/-0.10 m):
+#   python3 ~/colcon_ws/scripts/gate4_hold_check.py ~/flight_logs/gate4_<date>_<n>
+
+# ---------- T5 (optional): D435 colour camera 640x480@30 + browser stream ----------
+~/colcon_ws/scripts/camera_stream.sh
+# Recording is off unless you add --record (needs ros-humble-image-transport-plugins).
+# No --rviz in flight. Ground test 2026-12-21: with the stack + camera + a viewer, LIO and EV stayed
+# 10.00 Hz, guard FORWARDING 0 rejected, 0 EKF resets; camera+stream ~35 % of one core.
+# Viewing from the laptop (the server listens on 127.0.0.1 only):
+#   ssh -N -L 8080:localhost:8080 neric@<jetson-ip>        (jetson-ip: `hostname -I` on the Jetson)
+#   browser: http://localhost:8080/stream?topic=/camera/camera/color/image_raw
+# The lab WiFi isolates clients (ssh times out): put laptop and Jetson on one phone hotspot / travel router,
+# or on the bench use the Jetson USB-C port (ssh neric@192.168.55.1).
+
 # ---------- Notes ----------
 # - Always unset BEFORE the first ros2 command in a terminal, then "ros2 daemon stop" once; a daemon
 #   started under other settings makes topics look unpublished ("does not appear to be published yet").

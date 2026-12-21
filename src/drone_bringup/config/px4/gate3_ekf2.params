@@ -40,7 +40,7 @@ MPC_TILTMAX_AIR   20.0     # deg
 COM_DISARM_LAND   2.0      # s
 NAV_RCL_ACT       3        # RC loss -> LAND (never Return indoors)
 GF_ACTION         0        # PX4 native geofence OFF (global-position based, useless here)
-COM_OBL_RC_ACT    0        # [VERIFY] irrelevant until offboard; leave default if absent
+COM_OBL_RC_ACT    1        # operator 2026-12-21: Altitude on Offboard loss (Jetson/EV likely gone too)
 
 # ---- Manual steps recorded, not params ----
 # 1. Assign a kill switch on the RC transmitter (RC_MAP_KILL_SW) and test it disarmed.
