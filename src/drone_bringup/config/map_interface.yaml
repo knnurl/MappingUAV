@@ -1,0 +1,41 @@
+# filepath: src/drone_bringup/config/map_interface.yaml
+# WP-C map server parameters. Frame: odom / ENU [FIXED] — planners never
+# consume NED. Bounds should enclose (and slightly exceed) the geofence box
+# after converting it from NED; keep them room-sized, they bound octomap +
+# ESDF memory. RESIZE for the actual mission volume before Gate 6.
+map_interface:
+  ros__parameters:
+    map_backend: cpu_grid   # nvblox only after decision_dp1_mapping = NVBLOX
+    resolution: 0.2         # coarse global grid [masterplan §5]
+    x_min: -10.0
+    x_max: 10.0
+    y_min: -10.0
+    y_max: 10.0
+    z_min: -0.5
+    z_max: 3.0
+    clearance_cap: 4.0
+    unknown_as_occupied: false
+    insert_period_s: 0.5    # 2 Hz insertion; 10 Hz would blow the CPU budget
+    max_insert_range: 8.0
+    edt_period_s: 2.0
+    map_publish_period_s: 2.0
+    origin_max_dt_s: 0.15   # cloud inserted from the /Odometry pose nearest its stamp
+    # Occupancy octree checkpoint while flying ("" disables). The 3D point map
+    # is saved by map_saver below; scripts/map_sync.sh copies both off the vehicle.
+    autosave_path: ""
+    autosave_period_s: 30.0
+
+# In-flight 3D map product (operator request 2026-11-16): one point per voxel
+# of everything /cloud_registered has shown, written as PCD chunks.
+map_saver:
+  ros__parameters:
+    voxel_size: 0.05
+    max_voxels: 4000000        # ~200 MB of RAM at the limit
+    checkpoint_period_s: 20.0  # a crash loses at most this much
+    min_free_gb: 4.0
+    output_dir: ""             # default ~/map_exports/session_<time>/
+    keyframes: true            # body-frame scans + poses for offline refinement
+    keyframe_distance_m: 0.5
+    keyframe_angle_deg: 15.0
+    keyframe_voxel_m: 0.1
+    max_keyframes: 2000

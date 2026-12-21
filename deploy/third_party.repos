@@ -17,7 +17,10 @@ repositories:
   as2_platform_pixhawk:
     type: git
     url: https://github.com/aerostack2/as2_platform_pixhawk.git
-    version: 482563ba979baea965df918995c141a362e26637   # main @ 2026-07-05; apply deploy/patches/as2_platform_pixhawk_px4msgs_1.15.patch after import
+    version: 482563ba979baea965df918995c141a362e26637   # main @ 2026-07-05
+    # After import, from src/as2_platform_pixhawk, git apply in this order:
+    #   deploy/patches/as2_platform_pixhawk_px4msgs_1.15.patch
+    #   deploy/patches/as2_platform_pixhawk_offboard_hold.patch
   octomap:
     type: git
     url: https://github.com/OctoMap/octomap.git
@@ -26,3 +29,13 @@ repositories:
     type: git
     url: https://github.com/OctoMap/octomap_msgs.git
     version: 50eece2bfc2f3163b2fb70b9157356e12d375dff   # ros2 branch @ build date
+  ego-planner-swarm:
+    type: git
+    url: https://github.com/ZJU-FAST-Lab/ego-planner-swarm.git
+    version: 23a8d5a191711dd65633df689bd00f55d4dea8f9   # official ros2_version branch @ 2025-03-08; COLCON_IGNORE uav_simulator (except Utils/quadrotor_msgs, Utils/cmake_utils), drone_detect, rosmsg_tcp_bridge
+  # Optional LIO stack, selected with lio:=fork (docs/lio_swap_runbook.txt). Not imported by
+  # default: build packages `interface` and `fastlio2` from it in a separate workspace.
+  # FASTLIO2_ROS2:
+  #   type: git
+  #   url: https://github.com/knnurl/FASTLIO2_ROS2.git
+  #   version: 1abee84   # branch b1-health (health signal), awaiting merge to main
