@@ -78,5 +78,6 @@ Horizon not yet done).
 | Level Horizon (QGC) | `SENS_BOARD_X/Y_OFF` 0 / 0 | **0.451 / -0.732** | operator calibrated on a spirit-levelled surface; attitude at rest now roll -0.05, pitch 0.00 deg (was +1.1 / -1.4) | re-run Level Horizon, or set both to 0 |
 | `COM_OBL_RC_ACT` | 0 (Position) | **1** (Altitude) | operator: on Offboard loss the Jetson (and EV) is likely gone, so fall back to Altitude, not a possibly drifting Position hold | `param set COM_OBL_RC_ACT 0` |
 | `COM_RC_OVERRIDE` | 1 (sticks override auto modes) | **3** (also override Offboard) | operator: stick movement takes control back from the Jetson in Offboard too | `param set COM_RC_OVERRIDE 1` |
+| `BAT_AVRG_CURRENT` | 15 A | **23 A** | measured hover current 2026-12-18 (6S 6800 mAh); only affects PX4's flight-time-remaining estimate | `param set BAT_AVRG_CURRENT 15` |
 
 Thresholds unchanged: low 15 % (warning), critical 7 % (lands), emergency 5 %. Verified by read-back while disarmed.

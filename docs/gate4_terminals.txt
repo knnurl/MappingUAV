@@ -27,13 +27,13 @@ ros2 topic echo --no-daemon /Odometry --field pose.pose.position
 # Note the motors-off values before arming.
 
 # ---------- T4: flight bag (start on the ground, before arming; Ctrl-C after disarm) ----------
-source ~/colcon_ws/install/setup.bash
-unset ROS_LOCALHOST_ONLY CYCLONEDDS_URI
-ros2 bag record -o ~/flight_logs/gate4_<date>_<n> /Odometry /fmu/out/vehicle_odometry \
-  /fmu/out/vehicle_local_position /fmu/out/vehicle_status /fmu/out/vehicle_status_v1 \
-  /px4_odom_bridge/status /px4_odom_bridge/state
-# Score a Gate 4 hover afterwards (best 120 s in POSITION, +/-0.10 m):
-#   python3 ~/colcon_ws/scripts/gate4_hold_check.py ~/flight_logs/gate4_<date>_<n>
+~/colcon_ws/scripts/flight_bag.sh gate4_<date>_<n>          # flight data only (~3 MB/min)
+~/colcon_ws/scripts/flight_bag.sh gate4_<date>_<n> --map    # + /cloud_registered for a map (~70 MB/min)
+# Afterwards:
+#   score a hover:  python3 ~/colcon_ws/scripts/gate4_hold_check.py ~/flight_logs/gate4_<date>_<n>
+#   build a map:    PYTHONNOUSERSITE=1 python3 ~/colcon_ws/scripts/build_map_from_bag.py \
+#                     ~/flight_logs/gate4_<date>_<n> ~/maps/<name>.pcd
+#   view it:        ~/colcon_ws/scripts/view_map.sh ~/maps/<name>.pcd ~/flight_logs/gate4_<date>_<n>
 
 # ---------- T5 (optional): D435 colour camera 640x480@30 + browser stream ----------
 ~/colcon_ws/scripts/camera_stream.sh
