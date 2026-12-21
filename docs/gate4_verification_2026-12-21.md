@@ -67,6 +67,22 @@ Position held for 10 s at 0.62–0.71 m within ±6 cm (8 s window: x 6.2, y 5.1,
 stretch was at 0.20–0.26 m, below the scorer's 0.3 m airborne floor. Pilot report: "position mode however is
 perfectly holding in place."
 
+## Battery and power
+
+From `battery_status` (power module, 5 Hz) while airborne; C-rate against the 6S 6800 mAh pack (rated 100C).
+
+| | 2026-12-21 (2 flights, 384 s airborne) | 2026-12-18 (4 flights, 438 s airborne) |
+|---|---|---|
+| Mean current / power | 23.4 A / 516 W → 3.4C | 21.1 A / 476 W → 3.1C |
+| Highest 1 s average | 25.7 A / 560 W → 3.8C | 26.0 A / 600 W → 3.8C |
+| Peak sample | 28.2 A / 618 W → 4.2C | 33.9 A / 734 W → 5.0C |
+| Lowest voltage in flight | 21.01 V (3.50 V/cell) | 21.15 V (3.53 V/cell) |
+| Energy used in the air | 55 Wh | 58 Wh |
+
+Peak draw so far is 5C, about 5 % of the nominal rating; sub-second spikes are not resolved at 5 Hz. Full
+throttle is estimated (not measured) at roughly 70 A ≈ 10C. A 6S pack of 25-30C or more covers this airframe;
+capacity and weight, not C-rate, set flight time: ~520 W hover from ~151 Wh gives ~14 min to a 20 % reserve.
+
 ## Findings
 
 1. **Position hold works.** With LIO as the only horizontal source, the vehicle held within ±4.3 cm for 92 s
