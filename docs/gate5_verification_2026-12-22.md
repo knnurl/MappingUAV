@@ -1,4 +1,7 @@
-# Gate 5 verification: Aerostack2 behaviours (in progress)
+# Gate 5 verification: Aerostack2 behaviours
+
+**Status: PASS (operator, 2026-12-22), except the geofence hard-limit action** (finding 5; fix on branch
+`fix/geofence-land-mode`, to be checked props-off on the FC before it flies). Part E (systemd, VD-001) not run.
 
 | | |
 |---|---|
@@ -60,12 +63,62 @@ Session 2026-12-22 14:57-15:10, fresh battery 24.40 V (99 %). C1, C2, C6 were ru
 `platform/info.offboard` follows PX4's `vehicle_control_mode.flag_control_offboard_enabled`: true only while PX4 is
 actually in Offboard. PX4 accepts and holds Offboard while disarmed. This closes OI-10.
 
+## Part D (props on, free flight, 2026-12-22 afternoon)
+
+Pilot flew and ran T5; the agent watched read-only (no commands to the vehicle). Times local. Battery: 6S 6800 mAh
+for D0a/D0b, then 6S 10000 mAh 30C (`BAT1_CAPACITY` 6800 -> 10000, `BAT_AVRG_CURRENT` 23 -> 26, saved). Hover
+current 24.7 A (6.8 Ah pack), 27 A (10 Ah pack). Hold figures are from the agent watcher (D0) and from copies of the
+T4 bags (D1, D2); the PX4 `.ulg` is still to be downloaded.
+
+| Step | Time | Flown | Evidence | Result |
+|---|---|---|---|---|
+| D0a | 16:40:47-16:41:45 | Position hover at about 1 m; RC8 to Offboard 16:40:59 for 20 s; re-entry 16:41:25 for 2 s with T3 latched | T3 "OFFBOARD HOLD in the air at NED 0.25 -0.35 -0.89"; drift 0.07 m horizontal, 0.04 m vertical; re-entry held, drift 0.07 m | hold within ±10 cm; 20 s instead of 30 s, accepted by the operator |
+| D0b | 16:50:55-16:51:22 | Position hover, RC8 off; `set_offboard_mode` call at 16:51:02 | success=False; T3 "Offboard request refused: PX4 is not in Offboard: Offboard is entered from the RC switch only"; no Offboard entry | pass on step 2; step 3 (`gate5_cmd.sh takeoff`) not run |
+| D0c | 17:32:19-17:33:21 | fresh T3; RC8 Offboard 17:32:36-17:32:41; `goto 1.0 0 1.0` at 17:32:51 with RC8 off | T3 hold at NED 0.44 -0.32 -0.71; go_to "Behavior reject, platform is not flying"; no motion | partial (the second RC8 re-entry was not flown); accepted by the operator |
+| D1 | 17:42:13-17:43:15 | AS2 arm in Offboard, takeoff to 0.75 m at 0.3 m/s, hover, AS2 land at 0.3 m/s | takeoff_success 17:42:27; hover 17:42:29-17:43:02: max deviation x 7.0, y 5.9, z 8.0 cm, mean height 0.74 m | within ±10 cm; about 33 s instead of 60 s, accepted by the operator |
+| D2 | 17:52:15-17:53:36 | takeoff 0.8, `goto 1.0 0 0.8`, `goto 0 0 0.8`, land at 0.2 m/s | leg out NED dx -0.03, dy +1.02 m; leg back dx -0.04, dy -0.99 m; height 0.73-0.81 m | P3: legs in the commanded direction (forward = NED +y) |
+| D3 | 18:03:14-18:04:31 (0.2 m/s); 18:11:36-18:12:22 (0.5 m/s) | `bench_box.py` | both runs: takeoff, 5 go_to, land all SUCCESS; no geofence or guard alert | 2 complete runs, one at 0.5 m/s; P4 asks 3 consecutive at 0.5 m/s: operator's call |
+| D4 | 18:28:37-18:29:32 | fresh T3; AS2 takeoff 0.8, Offboard hover, RC8 off at 18:29:11, hand landing | takeoff_success 18:28:52 (max 0.82 m); T3 OFFBOARD_DISABLED at 18:29:11, PX4 to Position; disarmed 18:29:32; no alerts | takeover works; hold after the takeover to be read from the `.ulg` (T4 was not recording) |
+| goto test | 18:47:41-18:50:24 | takeoff 0.8; goto (1,0,0.8), (1,0,1.5), (1,0,1.2), (0,0,0.8), (1,1,1.2), (1,-1,1.2); land at 0.2 m/s | all SUCCESS; settled error 0-8 cm horizontal, 0-2 cm vertical; left (+y) and right (-y) correct; max height 1.52 m | go_to in x, y and z verified |
+| (unplanned) | 18:13:41-18:15:18; 18:16:25-18:17:07 | pilot in Position to the forward edge | HARD at NED y 2.01 / 2.02 m, LAND confirmed by PX4; pilot override at once; second landing completed, auto-disarm in LAND | geofence land path works; uncommanded yaw, see finding 5 |
+
+Operator verdict (2026-12-22, about 18:35): **Gate 5 passed except the geofence hard-limit action** (finding 5).
+`docs/gate_status.yaml` is the operator's.
+
 ## Findings
 
 1. Every disarm or Offboard exit, including PX4's 10 s auto-disarm and an RC disarm, latches the platform (K2): T3
    was restarted after C3, C4a, C4b and C5. Part D needs a T3 restart before every flight.
 2. `COM_DISARM_PRFLT` 10 s bounds every ground step: takeoff must follow arming within 10 s in Part D.
 3. Preflight warnings "Yaw estimate error" / "heading estimate not stable" appear only before EV reaches PX4.
+4. A T3 started while armed, or while RC8 is in Offboard, latches at the next disarm or RC8 exit: restart T3 on the
+   ground, disarmed, with RC8 off (D2 attempt at 17:51 was refused for this reason).
+5. Geofence LAND turned the vehicle: after the HARD breach at 18:16:58 the heading went from 95° to 198° during the
+   descent and on the floor, with a 0.75 m slide; the first landing (18:14:02) turned 93° -> 80° before the pilot
+   overrode. Confirmed in the `.ulg`: PX4's own yaw setpoint swept about 45°/s in LAND (`MPC_YAW_MODE` 0, facing the
+   landing point). The watchdog sent `NAV_LAND` with every parameter 0 (param4 = yaw 0 rad, param5/6 = lat/lon 0, where
+   MAVLink asks for NaN). Fix on branch `fix/geofence-land-mode`: switch PX4 to its Land mode (`DO_SET_MODE`
+   AUTO.LAND), no yaw or position. Pure tests pass; node tests and a ground check pending; not flown.
+6. PX4 did not auto-disarm after the D2 landing (26 s, until the kill switch). Cause (from the `.ulg`): after AS2's
+   land success the last descent velocity keeps being sent; PX4's land detector needs a commanded descent of at least
+   about 0.9 x `LNDMC_Z_VEL_MAX` (0.25) = 0.225 m/s. D1 and D3 landed at 0.3 m/s: D1 auto-disarmed 8 s after AS2's
+   success; in D3 the pilot flipped RC8 off before that. D2 and the goto test landed at 0.2 m/s (`gate5_cmd.sh` default
+   changed that afternoon at the pilot's request) and never reached ground contact. Land at >= 0.3 m/s, or RC8 off with
+   the throttle down after touchdown (disarm within about 5-9 s).
+7. Each new ROS 2 node (CLI call, T3 or preflight start) gives 1-3 EKF resets of about 1 cm (max 1.0 cm xy, 2.0 cm z).
+   Twice a T3 start stalled the LIO stream past the guard's 1 s limit (3.2 s at 17:35:56, 1.1 s at 18:19:54), the
+   bridge BLOCKED and T1 had to be restarted; a ground test of single node starts showed LIO gaps of at most 0.11 s.
+   A third 1.1 s gap came at 18:34:40 on the ground with no T3 start (QGC log download running); cause open.
+   P5 ("zero EKF resets") is deferred by the operator.
+8. Reading a live rosbag `.db3`, even read-only, crashed the T4 recorder ("database is locked"): read copies only.
+9. A stack started with `CYCLONEDDS_URI` (exported in `~/.bashrc`) was split from T5 and the preflight; the export
+   was disabled on the Jetson at 17:25 with the operator's agreement.
+10. Position takeoff needs a firm throttle (about 80 %) straight after arming, or the 10 s auto-disarm fires.
+11. An AS2 takeoff aborted with RC8 never ends: the goal stays RUNNING, T5 `takeoff` waits, and the next Ctrl-C of
+    T3 aborts `takeoff_behavior_node` (exit -6, Ubuntu crash report; 18:26:56 and 18:28:07). No effect in flight.
+    Until fixed: after aborting a takeoff with RC8, Ctrl-C T5 as well.
+12. AS2's takeoff leaves the ground about 8 s after the goal starts (D1, D4) with the 10 Ah pack; at 18:27:27 the
+    vehicle slid 0.22 m sideways while light on its skids and the pilot aborted.
 
 ## Debt status (evidence for the operator)
 
@@ -73,8 +126,8 @@ actually in Offboard. PX4 accepts and holds Offboard while disarmed. This closes
 |---|---|---|
 | VD-005 (platform against the real FC) | C1, C2, C3, C4: topics, QoS, offboard flag, heartbeat, arming path all as designed | closable on this evidence |
 | OI-10 | truth table above | closable |
-| VD-010 (offboard hold patch closed loop) | ground half shown (C4b, C5: hold on the ground, no takeoff, no setpoints outside Offboard); the in-air half needs D0 | after D0 |
-| VD-004 (AS2 takeoff/go_to/land) | not yet | Part D |
+| VD-010 (offboard hold patch closed loop) | ground half (C4b, C5); in-air half: D0a and D0c entries held within 7 cm, a latched re-entry also held | closable on this evidence, operator's call |
+| VD-004 (AS2 takeoff/go_to/land) | D1, D2, D3: takeoff, go_to, land all succeeded on the vehicle; findings 5 and 6 open | after D4 and the land findings |
 | VD-001 (systemd) | not yet | Part E |
 
 Only the operator closes debt entries and writes `gate_status.yaml`.

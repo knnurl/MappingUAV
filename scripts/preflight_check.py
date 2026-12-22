@@ -129,6 +129,9 @@ def run(args):
     try:
         venue = yaml.safe_load(open(args.venue_params))
         want = venue['geofence_watchdog']['ros__parameters']
+        # Box keys only, so geofence.yaml (which also holds timeouts) can be passed too.
+        box = ('x_min', 'x_max', 'y_min', 'y_max', 'z_min', 'z_max', 'soft_margin')
+        want = {k: want[k] for k in box if k in want}
         same = wp is not None and all(abs(wp[k] - want[k]) < 1e-6 for k in want)
         check('watchdog box equals venue_params', same,
               '' if same else f'running {wp}, file {want}')

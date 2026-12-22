@@ -9,7 +9,9 @@
 #   scripts/gate5_cmd.sh goto X Y Z [speed=0.3]             straight line to (X,Y,Z), earth frame:
 #                                                           +x startup forward, +y startup left, z up
 #   scripts/gate5_cmd.sh hover SECONDS                      send nothing; AS2 holds its last reference
-#   scripts/gate5_cmd.sh land                               vertical landing (PX4 then disarms)
+#   scripts/gate5_cmd.sh land [speed=0.3]                   vertical landing (PX4 then disarms).
+#                                                           Below ~0.23 m/s PX4's land detector never sees
+#                                                           the landing (0.9 x LNDMC_Z_VEL_MAX): no disarm.
 #   scripts/gate5_cmd.sh sortie X Y Z HOVER_S [speed=0.3]   one go: takeoff to Z, go to (X,Y,Z),
 #                                                           hover, return above the takeoff point, land
 #   scripts/gate5_cmd.sh state                              AS2 armed/offboard, geofence state
@@ -46,8 +48,9 @@ do_goto() {
   say "go_to_success at $(pose)"
 }
 do_land() {
-  say "landing"
-  ros2 action send_goal $NS/LandBehavior as2_msgs/action/Land "{land_speed: 0.3}" \
+  local v=${1:-0.3}
+  say "landing at $v m/s"
+  ros2 action send_goal $NS/LandBehavior as2_msgs/action/Land "{land_speed: $v}" \
     | grep -q "land_success: true" || { say "land FAILED: pilot takes over"; return 1; }
   say "land_success; PX4 disarms in ~2 s. Restart T3 before the next flight."
 }
@@ -56,7 +59,7 @@ case "${1:-}" in
   takeoff) do_takeoff "${2:-0.8}" ;;
   goto)    do_goto "$2" "$3" "$4" "${5:-0.3}" ;;
   hover)   say "hover $2 s (sending nothing)"; sleep "$2"; say "hover done at $(pose)" ;;
-  land)    do_land ;;
+  land)    do_land "${2:-0.3}" ;;
   sortie)
     X=$2; Y=$3; Z=$4; HOLD=$5; V=${6:-0.3}
     do_takeoff "$Z" || exit 1

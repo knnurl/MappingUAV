@@ -36,7 +36,7 @@ U3  One bringup. `ros2 launch drone_bringup flight.launch.py as2:=true
     for single-flight sessions.
 
 U4  Pre-flight check, before EVERY arming in Part D:
-      python3 ~/colcon_ws/scripts/preflight_check.py --as2
+      python3 ~/colcon_ws/scripts/preflight_check.py --as2 --venue-params ~/colcon_ws/src/drone_bringup/config/geofence.yaml
     EXPECT every line PASS. It is read-only. Any FAIL: do not arm.
 
 U5  New check C7, battery topic (VD-012), props OFF:
