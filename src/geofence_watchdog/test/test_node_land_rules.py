@@ -55,7 +55,8 @@ class Harness:
 
     def lands(self):
         return [c for c in self.commands
-                if c.command == VehicleCommand.VEHICLE_CMD_NAV_LAND]
+                if c.command == VehicleCommand.VEHICLE_CMD_DO_SET_MODE
+                and c.param2 == 4.0 and c.param3 == 6.0]
 
     def shutdown(self):
         self.exec.remove_node(self.node)

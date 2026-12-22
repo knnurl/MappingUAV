@@ -2,7 +2,7 @@
 """WP-E node-level behavior tests, executed against a live rclpy graph in one
 process (no hardware, no launch files). Verifies the wiring the pure-logic
 tests cannot: subscriptions, the action ladder driving real publications, and
-NAV_LAND emission on /fmu/in/vehicle_command.
+Land-mode command emission on /fmu/in/vehicle_command.
 """
 import time
 
@@ -80,13 +80,28 @@ def test_soft_breach_requests_hover_not_land(harness):
     assert harness.commands == []
 
 
-def test_hard_breach_sends_nav_land(harness):
+def is_land_mode(cmd):
+    """PX4 Land mode: DO_SET_MODE, custom mode AUTO (4) / AUTO_LAND (6); no yaw or position."""
+    return (cmd.command == VehicleCommand.VEHICLE_CMD_DO_SET_MODE and cmd.param1 == 1.0
+            and cmd.param2 == 4.0 and cmd.param3 == 6.0)
+
+
+def test_hard_breach_switches_px4_to_land_mode(harness):
     harness.publish_pos(5.0, 0.0, -1.0)   # far outside
     harness.spin_for(0.5)
     assert len(harness.commands) >= 1
     cmd = harness.commands[0]
-    assert cmd.command == VehicleCommand.VEHICLE_CMD_NAV_LAND
+    assert is_land_mode(cmd)
     assert cmd.from_external is True
+
+
+def test_land_command_never_carries_yaw_or_position(harness):
+    # Gate 5 2026-12-22: NAV_LAND with param4 = 0 turned the vehicle towards yaw 0 while landing.
+    harness.publish_pos(5.0, 0.0, -1.0)
+    harness.spin_for(0.5)
+    for cmd in harness.commands:
+        assert cmd.command != VehicleCommand.VEHICLE_CMD_NAV_LAND
+        assert (cmd.param4, cmd.param5, cmd.param6, cmd.param7) == (0.0, 0.0, 0.0, 0.0)
 
 def test_land_resends_but_rate_limited(harness):
     harness.publish_pos(5.0, 0.0, -1.0)
@@ -99,4 +114,4 @@ def test_estimator_invalid_lands_even_inside_box(harness):
     harness.publish_pos(0.0, 0.0, -1.0, valid=False)
     harness.spin_for(0.5)
     assert len(harness.commands) >= 1
-    assert harness.commands[0].command == VehicleCommand.VEHICLE_CMD_NAV_LAND
+    assert is_land_mode(harness.commands[0])

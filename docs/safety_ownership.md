@@ -8,7 +8,7 @@ action. Enforced by `tools/contract_tests/test_ownership.py`.
 |---|---|---|---|---|
 | `px4_odom_bridge` (EV guard) | each odometry sample; with the fork, the health message of the same stamp | whether THIS sample may reach EKF2 | forwards or withholds it; latches BLOCKED on a jump, a gap over 1 s, garbage values; reports `/px4_odom_bridge/state` | none by itself |
 | `lio_health_guard` | odometry rate and jumps; with the fork, per-scan health (degeneracy, match ratio, residual, validity) | whether LIO is DEGRADED | `/lio_health/state`, hover request | planner cancels the behaviour, explorer pauses: the vehicle HOLDS |
-| `geofence_watchdog` | PX4's own estimate, odometry liveness, the bridge state | whether to LAND | NAV_LAND to PX4, only while armed, until PX4 confirms | the vehicle LANDS |
+| `geofence_watchdog` | PX4's own estimate, odometry liveness, the bridge state | whether to LAND | PX4 Land mode (DO_SET_MODE AUTO.LAND: lands in place, keeps heading), only while armed, until PX4 confirms | the vehicle LANDS |
 
 Escalation, by design:
 1. LIO quality drops but odometry still flows → guard says DEGRADED → hold.

@@ -14,7 +14,8 @@ Modes kept (as far as those nodes depend on them):
             DO_SET_MODE, while a heartbeat is fresh; left when the heartbeat
             stops for 0.5 s or the pilot takes over. The real platform never
             sends DO_SET_MODE (offboard_guard.hpp rule E).
-  AUTO_LAND entered by NAV_LAND; descends, then disarms on the ground
+  AUTO_LAND entered by DO_SET_MODE AUTO.LAND (param2 4, param3 6) or NAV_LAND; descends,
+  then disarms on the ground
 A setpoint received outside OFFBOARD more than 0.25 s after leaving it is
 counted and reported as an error: the real PX4 would mix it into the active
 mode. Setpoints inside that window are counted separately (late_setpoints):
@@ -121,7 +122,9 @@ class FakePx4(Node):
                 self.disarm('command')
         elif c == VehicleCommand.VEHICLE_CMD_DO_SET_MODE and int(msg.param2) == 6:
             self.enter_offboard('DO_SET_MODE')
-        elif c == VehicleCommand.VEHICLE_CMD_NAV_LAND:
+        elif c == VehicleCommand.VEHICLE_CMD_NAV_LAND or (
+                c == VehicleCommand.VEHICLE_CMD_DO_SET_MODE
+                and int(msg.param2) == 4 and int(msg.param3) == 6):
             if self.armed:
                 self.set_mode(LAND)
 

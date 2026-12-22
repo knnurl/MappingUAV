@@ -123,7 +123,7 @@ class TimeoutMonitor:
 class Action(IntEnum):
     NONE = 0
     ALERT_HOVER = 1   # soft breach: alert + request hover from behavior layer
-    LAND = 2          # hard action: direct NAV_LAND via /fmu/in/vehicle_command
+    LAND = 2          # hard action: PX4 Land mode (DO_SET_MODE AUTO.LAND) via /fmu/in/vehicle_command
 
 
 def decide(fence_state: FenceState, estimator_valid: bool,

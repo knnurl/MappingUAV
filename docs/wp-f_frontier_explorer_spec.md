@@ -95,7 +95,7 @@ Once `map_interface` and `planner_shim` are on `main` (after their gate tokens),
                                                   │ check_goal ✓
                                                   ▼
                                                EGO ──► Aerostack2 ──► PX4 offboard
-geofence_watchdog ─── independent: hard breach ⇒ NAV_LAND on /fmu/in/vehicle_command ──► PX4
+geofence_watchdog ─── independent: hard breach ⇒ PX4 Land mode (DO_SET_MODE AUTO.LAND) on /fmu/in/vehicle_command ──► PX4
 ```
 
 ### 3.1 Module decomposition

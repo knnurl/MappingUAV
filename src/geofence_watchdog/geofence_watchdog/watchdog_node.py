@@ -18,7 +18,9 @@ Inputs:
 
 Outputs:
   /fmu/in/vehicle_command          px4_msgs/VehicleCommand, RELIABLE.
-      VEHICLE_CMD_NAV_LAND on hard action. Not sent to a disarmed vehicle.
+      DO_SET_MODE to PX4's Land mode (AUTO.LAND) on hard action: lands where it is and keeps
+      its heading. Not sent to a disarmed vehicle. (NAV_LAND with zeroed parameters meant
+      'yaw to 0 rad, land at lat/lon 0,0' and turned the vehicle in flight, Gate 5 2026-12-22.)
       Re-sent every cmd_resend_period_s until PX4 reports the Land mode once,
       then never again by this process, so a pilot who takes over from Land
       is not put back into it (geofence_core.LandCommander).
@@ -197,7 +199,10 @@ class GeofenceWatchdog(Node):
     def _send_land(self, now_s):
         cmd = VehicleCommand()
         cmd.timestamp = int(now_s * 1e6)
-        cmd.command = VehicleCommand.VEHICLE_CMD_NAV_LAND
+        cmd.command = VehicleCommand.VEHICLE_CMD_DO_SET_MODE
+        cmd.param1 = 1.0   # MAV_MODE_FLAG_CUSTOM_MODE_ENABLED
+        cmd.param2 = 4.0   # PX4_CUSTOM_MAIN_MODE_AUTO
+        cmd.param3 = 6.0   # PX4_CUSTOM_SUB_MODE_AUTO_LAND
         cmd.target_system = 1
         cmd.target_component = 1
         cmd.source_system = 1
