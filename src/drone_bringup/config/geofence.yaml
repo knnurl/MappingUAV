@@ -14,7 +14,7 @@ geofence_watchdog:
     y_min: -2.0
     y_max: 2.0
     z_min: -2.5          # flight ceiling (NED, up = negative)
-    z_max: 0.3           # floor bound with ground tolerance
+    z_max: 0.8           # floor bound: 0.8 m below takeoff so the ground is inside the OK zone (operator 2026-12-21)
     soft_margin: 0.5     # masterplan default
     hysteresis: 0.2
     lio_timeout_s: 1.0   # masterplan: LIO silence > 1.0 s -> land

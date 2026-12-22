@@ -47,7 +47,7 @@ class Scenario(Mission):
 
     def airborne(self):
         self.spin(3.0)
-        assert self.call(SetBool, '/drone0/set_offboard_mode', SetBool.Request(data=True)).success
+        assert self.rc_offboard(), 'fake PX4 did not enter Offboard from the RC switch'
         assert self.call(SetBool, '/drone0/set_arming_state', SetBool.Request(data=True)).success
         r = self.action(Takeoff, '/drone0/TakeoffBehavior',
                         Takeoff.Goal(takeoff_height=1.3, takeoff_speed=0.4), 60.0)

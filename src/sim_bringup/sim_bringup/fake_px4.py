@@ -10,8 +10,10 @@ verification debt.
 
 Modes kept (as far as those nodes depend on them):
   POSCTL    holds position (the "pilot" mode)
-  OFFBOARD  entered by DO_SET_MODE while a heartbeat is fresh; left when the
-            heartbeat stops for 0.5 s or the pilot takes over
+  OFFBOARD  entered by the pilot's RC switch (/sim/rc_offboard) or by
+            DO_SET_MODE, while a heartbeat is fresh; left when the heartbeat
+            stops for 0.5 s or the pilot takes over. The real platform never
+            sends DO_SET_MODE (offboard_guard.hpp rule E).
   AUTO_LAND entered by NAV_LAND; descends, then disarms on the ground
 A setpoint received outside OFFBOARD more than 0.25 s after leaving it is
 counted and reported as an error: the real PX4 would mix it into the active
@@ -21,8 +23,8 @@ the platform stops only when it sees the mode change, so a few are in transit.
 Frames: PX4 local NED. px4_odom_bridge maps LIO x (startup forward) to East,
 so NED = (y_lio, x_lio, -z_lio) and the start heading is +pi/2.
 
-Test hooks (std_msgs): /sim/pilot_takeover (Empty), /sim/battery (Float32,
-fraction 0..1), /sim/kill (Empty).
+Test hooks (std_msgs): /sim/rc_offboard (Empty, the pilot's RC8 switch),
+/sim/pilot_takeover (Empty), /sim/battery (Float32, fraction 0..1), /sim/kill (Empty).
 """
 import math
 
@@ -77,6 +79,7 @@ class FakePx4(Node):
         sub(OffboardControlMode, '/fmu/in/offboard_control_mode', self.on_heartbeat, q)
         sub(TrajectorySetpoint, '/fmu/in/trajectory_setpoint', self.on_setpoint, q)
         sub(VehicleCommand, '/fmu/in/vehicle_command', self.on_command, q)
+        sub(Empty, '/sim/rc_offboard', lambda _m: self.enter_offboard('RC switch'), 10)
         sub(Empty, '/sim/pilot_takeover', lambda _m: self.pilot_takeover(), 10)
         sub(Empty, '/sim/kill', lambda _m: self.disarm('kill switch'), 10)
         sub(Float32, '/sim/battery', lambda m: setattr(self, 'battery', float(m.data)), 10)
@@ -117,14 +120,17 @@ class FakePx4(Node):
             else:
                 self.disarm('command')
         elif c == VehicleCommand.VEHICLE_CMD_DO_SET_MODE and int(msg.param2) == 6:
-            if self.heartbeat_t is not None and self.now() - self.heartbeat_t < 0.5:
-                self.set_mode(OFFBOARD)
-                self.sp = None
-            else:
-                self.get_logger().warn('Offboard refused: no fresh offboard_control_mode')
+            self.enter_offboard('DO_SET_MODE')
         elif c == VehicleCommand.VEHICLE_CMD_NAV_LAND:
             if self.armed:
                 self.set_mode(LAND)
+
+    def enter_offboard(self, source):
+        if self.heartbeat_t is not None and self.now() - self.heartbeat_t < 0.5:
+            self.set_mode(OFFBOARD)
+            self.sp = None
+        else:
+            self.get_logger().warn(f'Offboard ({source}) refused: no fresh offboard_control_mode')
 
     def pilot_takeover(self):
         self.set_mode(POSCTL)

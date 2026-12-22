@@ -15,7 +15,7 @@ import rclpy
 from as2_msgs.action import Land, Takeoff
 from rclpy.action import ActionClient
 from rclpy.node import Node
-from std_msgs.msg import String
+from std_msgs.msg import Empty, String
 from std_srvs.srv import SetBool, Trigger
 
 
@@ -30,10 +30,20 @@ class Mission(Node):
                                  lambda m: setattr(self, 'explorer', json.loads(m.data)), 10)
         self.create_subscription(String, '/sim/px4_state',
                                  lambda m: setattr(self, 'px4', m.data), 10)
+        self.rc_offboard_pub = self.create_publisher(Empty, '/sim/rc_offboard', 10)
         for topic in ('/frontier_explorer/alert', '/go_to_with_avoidance/alert',
                       '/geofence/alert'):
             self.create_subscription(
                 String, topic, lambda m, t=topic: self.alerts.append(f'{t}: {m.data}'), 10)
+
+    def rc_offboard(self, timeout=5.0):
+        """The pilot's RC8 switch: Offboard is never requested by software (rule E)."""
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            self.rc_offboard_pub.publish(Empty())
+            if self.wait(lambda: self.px4.startswith('OFFBOARD'), 0.5):
+                return True
+        return False
 
     def spin(self, seconds):
         end = time.monotonic() + seconds
@@ -76,9 +86,9 @@ def run(args):
     log = m.get_logger().info
     try:
         m.spin(3.0)
-        log('offboard + arm')
-        if not m.call(SetBool, f'{ns}/set_offboard_mode', SetBool.Request(data=True)).success:
-            raise RuntimeError('offboard refused')
+        log('RC8 offboard (simulated pilot) + arm')
+        if not m.rc_offboard():
+            raise RuntimeError('fake PX4 did not enter Offboard from the RC switch')
         if not m.call(SetBool, f'{ns}/set_arming_state', SetBool.Request(data=True)).success:
             raise RuntimeError('arming refused')
         log(f'takeoff to {args.height} m')

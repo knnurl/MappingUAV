@@ -13,6 +13,7 @@ without sim or vehicle (VD-004).
 """
 import argparse
 import sys
+import time
 
 import rclpy
 from as2_python_api.drone_interface import DroneInterface
@@ -26,15 +27,23 @@ SQUARE = [  # ENU waypoints, metres, relative to takeoff point
 ]
 TAKEOFF_HEIGHT = 0.5
 LAND_SPEED = 0.3
+OFFBOARD_WAIT_S = 60.0
 
 
 def run(namespace: str, speed: float) -> int:
     drone = DroneInterface(drone_id=namespace, use_sim_time=False, verbose=True)
     try:
-        print('>> offboard + arm')
-        if not drone.offboard():
-            print('offboard switch REJECTED', file=sys.stderr)
-            return 1
+        # Offboard is entered from the RC switch only (operator rule 2026-12-21,
+        # offboard_guard.hpp rule E): this script never requests it, and the
+        # platform refuses to arm until PX4 reports Offboard.
+        print(f'>> waiting for the pilot to switch RC8 to Offboard ({OFFBOARD_WAIT_S:.0f} s)')
+        deadline = time.monotonic() + OFFBOARD_WAIT_S
+        while not drone.info['offboard']:
+            if time.monotonic() > deadline:
+                print('PX4 not in Offboard: switch RC8 to Offboard, then rerun', file=sys.stderr)
+                return 1
+            time.sleep(0.2)
+        print('>> arm')
         if not drone.arm():
             print('arming REJECTED', file=sys.stderr)
             return 1

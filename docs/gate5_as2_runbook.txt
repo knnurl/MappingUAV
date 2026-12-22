@@ -189,7 +189,8 @@ PART A: SOFTWARE PRECONDITIONS (agent prepares, operator ticks)
        stopped and CYCLONEDDS_URI unset: ROS_DOMAIN_ID=73 ROS_LOCALHOST_ONLY=1
        colcon test --packages-select as2_platform_pixhawk --ctest-args -R offboard
        then colcon test-result --test-result-base build/as2_platform_pixhawk --verbose:
-       all 24 test cases pass (19 guard unit tests, 5 node tests), none skipped.
+       all 29 test cases pass (22 guard unit tests, 7 node tests; rule E added
+       2026-12-22), none skipped.
 [ ] A1 After the gate4 token: wp-b-as2, wp-e-geofence-watchdog and wp-g-ops
        merged to main. colcon build --symlink-install --parallel-workers 2
        (MAKEFLAGS=-j4) clean. Unit tests pass (geofence_watchdog: 47).
@@ -203,9 +204,8 @@ PART A: SOFTWARE PRECONDITIONS (agent prepares, operator ticks)
        Values used: x[____,____] y[____,____] z[____,____] soft_margin ____
 [ ] A4 K1 resolved: min_thrust = 0.15 (operator approved 2026-09-13) on the
        merged branch. Motor-output limit for C4 = ______ (0..1 scale).
-[ ] A5 missions/bench_box.py uses the offboard/arm order that passes C4. If C4
-       only passes for "arm, then offboard", stop: the agent changes the
-       script and it is re-checked.
+[ ] A5 missions/bench_box.py never requests Offboard: it waits up to 60 s for
+       the pilot to switch RC8 to Offboard, then arms (rule E, 2026-12-22).
 [ ] A6 scripts/flight_log_session.sh (wp-g-ops) extended with the AS2 topics
        /drone0/platform/info, /drone0/self_localization/pose,
        /drone0/motion_reference/pose and every topic ending in behavior_status
@@ -284,11 +284,16 @@ C3  OI-10 truth table (disarmed, nothing spinning)
     (2 = POSCTL, 14 = OFFBOARD); `ros2 topic echo /drone0/platform/info
     --once` fields connected, armed, offboard, status.state; T3 log lines.
       a. Mode switch in POSITION, disarmed.
-      b. ros2 service call /drone0/set_offboard_mode std_srvs/srv/SetBool "{data: true}"
+      b. RULE E (operator 2026-12-21): Offboard is entered from RC8 only; no
+         service call requests it. Pilot flips RC8 to Offboard, disarmed.
          Sample 3 times over 5 s: does PX4 stay in Offboard while disarmed?
-      c. Pilot flips to POSITION. EXPECT T3 log OFFBOARD_DISABLED if (b)
+         Also: ros2 service call /drone0/set_arming_state std_srvs/srv/SetBool
+         "{data: true}" with RC8 OFF first: EXPECT "Arm refused: PX4 is not in
+         Offboard" in the T3 log and no arming.
+      c. Pilot flips RC8 off. EXPECT T3 log OFFBOARD_DISABLED if (b)
          reached Offboard. Restart T3 (K2).
-      d. Arm from RC in POSITION, record, disarm.
+      d. Arm from RC in POSITION, record, disarm. Restart T3 (any disarm
+         latches K2).
     Copy the table into the session record. It closes OI-10.
 
 C4  K1 and K8 checks on the bench (props OFF)
@@ -298,20 +303,21 @@ C4  K1 and K8 checks on the bench (props OFF)
        EXPECT no output from either. PX4 console: uorb top offboard_control_mode
        EXPECT about 100 Hz (the heartbeat). Disarm. Restart T3.
     b. Ground entry. PX4 console, running throughout: listener actuator_motors
-       Order 1 (as bench_box.py does it):
-         ros2 service call /drone0/set_offboard_mode std_srvs/srv/SetBool "{data: true}"
+       The only order under rule E (as bench_box.py does it):
+         pilot flips RC8 to Offboard (disarmed), then
          ros2 service call /drone0/set_arming_state std_srvs/srv/SetBool "{data: true}"
        EXPECT T3 log "OFFBOARD HOLD on the ground", nav_state 14, and steady
-       control[0..3] at idle, at or below the A4 limit, for 10 s.
+       control[0..3] at idle, at or below the A4 limit (0.04), for 10 s.
        Disarm (RC or kill switch): EXPECT T3 log "AS2 commands disabled until
        the platform node is restarted". Restart T3.
-       Order 2: arm first, then offboard. Same expectations. Restart T3.
-    PASS for an order: PX4 accepted it and motor output stayed at idle.
-    STOP if neither order passes. A5 follows from this.
+       "Arm first, then Offboard" is no longer possible: the platform refuses to
+       arm outside Offboard (C3b).
+    PASS: PX4 accepted it and motor output stayed at idle. STOP if not.
+    A5 is satisfied by construction (bench_box.py waits for RC8, then arms).
 
 C5  Takeover rehearsal (props OFF)
-    Engage offboard and arm in the order that passed C4. Pilot flips to
-    POSITION. EXPECT nav_state 2, T3 log OFFBOARD_DISABLED and "AS2 commands
+    Pilot flips RC8 to Offboard, then arm via the service (as C4b). Pilot flips
+    RC8 off (or moves the sticks: COM_RC_OVERRIDE 3). EXPECT nav_state 2, T3 log OFFBOARD_DISABLED and "AS2 commands
     disabled until the platform node is restarted", and no output from the
     C4a echo commands. Then kill switch: EXPECT motor outputs 0. Disarm.
     Restart T3.
