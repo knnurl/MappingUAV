@@ -127,9 +127,16 @@ figure.big { position: absolute; inset: 0; z-index: 2; cursor: zoom-out; aspect-
 #column { flex: none; width: 104px; position: relative; }
 #height { width: 100%; }
 /* The handle, 14 px high, has its middle on the scale that drawHeight() draws: 26 px from the top, 14 px from the bottom. */
-#cut { position: absolute; left: 24px; top: 19px; bottom: 7px; width: 28px; height: auto; margin: 0; writing-mode: vertical-lr; direction: rtl; appearance: none; background: none; cursor: ns-resize; touch-action: none; }
-#cut::-webkit-slider-thumb { appearance: none; width: 28px; height: 14px; border: 2px solid var(--ink); border-radius: 5px; background: linear-gradient(var(--ink), var(--ink)) center / 12px 2px no-repeat var(--raised); }
-#cut::-moz-range-thumb { box-sizing: border-box; width: 28px; height: 14px; border: 2px solid var(--ink); border-radius: 5px; background: linear-gradient(var(--ink), var(--ink)) center / 12px 2px no-repeat var(--raised); }
+#cut { position: absolute; left: 24px; top: 19px; bottom: 7px; }
+/* from above: on the left of the map, on the same scale as the column; there while somebody points at the map, and as long as a height is set */
+#slice { position: absolute; left: 8px; top: 19px; bottom: 7px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.stage:hover #slice, #slice:is(.set, :has(:focus-visible)) { opacity: 1; }
+@media (hover: none) { #slice { opacity: 1; } }
+#slice input { height: 100%; pointer-events: auto; background: linear-gradient(var(--axis), var(--axis)) center / 2px calc(100% - 14px) no-repeat; }
+#slice span { position: absolute; left: 34px; transform: translateY(-50%); padding: 1px 5px; border-radius: 4px; background: var(--surface); font-size: 12px; white-space: nowrap; }
+#cut, #level { width: 28px; height: auto; margin: 0; writing-mode: vertical-lr; direction: rtl; appearance: none; background: none; cursor: ns-resize; touch-action: none; }
+:is(#cut, #level)::-webkit-slider-thumb { appearance: none; width: 28px; height: 14px; border: 2px solid var(--ink); border-radius: 5px; background: linear-gradient(var(--ink), var(--ink)) center / 12px 2px no-repeat var(--raised); }
+:is(#cut, #level)::-moz-range-thumb { box-sizing: border-box; width: 28px; height: 14px; border: 2px solid var(--ink); border-radius: 5px; background: linear-gradient(var(--ink), var(--ink)) center / 12px 2px no-repeat var(--raised); }
 .where { position: absolute; z-index: 1; left: 8px; top: 6px; font-size: 12px; color: var(--ink-2); background: var(--surface); padding: 0 4px; border-radius: 3px; pointer-events: none; }
 #legend { list-style: none; padding: 8px 0 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--ink-2); }
 #legend li { display: flex; align-items: center; gap: 6px; }

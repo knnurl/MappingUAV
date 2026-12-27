@@ -18,7 +18,7 @@ let shown = live;           // what the page draws
 let play = { t: 0, on: false };
 let isLost = false, received = 0, lag = 0, offset = Infinity, stream = null, liveServer = true, lostSince = null;
 let view = { mode: 'fit', x: 0, y: 0, z: 0, k: 20, az: -0.4, el: 0.75 };    // the last two only in 3D
-let solid = false, cutAt = null;        // 3D; hide what is higher than this, null: nothing
+let solid = false, cutAt = null;        // 3D; hide what is higher than this, null: nothing (from above: what is just under the ceiling limit and higher)
 let mapping = 'smart', scale = null;    // how the colours are spread over the heights, and the result: see heights()
 let windowS = 600, cursor = null, css = {};
 
@@ -80,7 +80,7 @@ function onFrame(frame) {
   if (!rows.length || frame.t - rows[rows.length - 1][T] >= 0.5) rows.push(rowOf(frame));
   if (rows.length > 7200) rows.shift();
   fetchPart('map');
-  if (solid) fetchPart('cells');
+  if (solid || cutAt !== null) fetchPart('cells');
   if (before && before.alerts_n !== frame.alerts_n) getJson('api/alerts').then((a) => { live.alerts = a; draw(); }).catch(() => {});
   if (before && before.armed && !frame.armed) setTimeout(listFlights, 12000);
   if (!rec) draw();
@@ -539,6 +539,23 @@ function fitBox() {
   return [clamp(a0, x0 - NEARBY_M, x0), clamp(b0, y0 - NEARBY_M, y0), clamp(a1, x1, x1 + NEARBY_M), clamp(b1, y1, y1 + NEARBY_M)];
 }
 
+/** The map from above. As it was sent, it ends just under the ceiling limit; for another height it is made from the cells of 3D. */
+function flatMap() {
+  const v = shown.cells;
+  if (cutAt === null || !v) return shown.map;
+  const low = (shown.hello?.floor_z ?? 0) + 0.3, z = present()?.[2] ?? 1, key = `${cutAt} ${z.toFixed(1)}`;
+  if (v.flat?.key === key) return v.flat;
+  const first = Math.ceil((low - v.z0) / v.res - 0.5), cells = new Uint8Array(v.nx * v.ny), counts = new Uint32Array(127);
+  for (let i = 0; i < v.faces.length; i += 4) {
+    if (v.faces[i + 3] !== 4 && v.faces[i + 3] !== 6) continue;            // each cell has one of these two
+    const k = v.faces[i + 2], middle = v.z0 + (k + 0.5) * v.res, n = v.faces[i + 1] * v.nx + v.faces[i];
+    if (k < first || middle > cutAt) continue;
+    cells[n] = Math.max(cells[n] & 127, Math.min(k - first, 126) + 1) | (cells[n] & 128) | (Math.abs(middle - z) <= 0.4 ? 128 : 0);
+  }
+  for (const cell of cells) if (cell) counts[(cell & 127) - 1]++;
+  return (v.flat = { key, x0: v.x0, y0: v.y0, z0: v.z0 + first * v.res, top: cutAt, res: v.res, w: v.nx, h: v.ny, cells, counts });
+}
+
 function mapImage(map) {
   const pixel = (rgb) => new Uint32Array(new Uint8Array(rgb.concat(255)).buffer)[0], surface = rgbOf(css.surface), colour = [0];
   for (let level = 0; level < 127; level++) {
@@ -564,11 +581,11 @@ const NEAR_DRONE_M = 1, OBSTACLES = 0.6;         // OBSTACLES: their part of the
 /** The one scale of map, height column, legend and timeline: at(z) is the colour of a height, red at `low`, purple at `high`.
  *  Also what the height column shows, `base` to `top`, and the cut. */
 function heights() {
-  const floor = shown.hello?.floor_z ?? 0, fence = shown.hello?.fence, z = present()?.[2] ?? 1, from = solid ? shown.cells : shown.map;
+  const floor = shown.hello?.floor_z ?? 0, fence = shown.hello?.fence, z = present()?.[2] ?? 1, from = solid ? shown.cells : flatMap();
   let flown = 0;
   for (const r of shown.rows) if (r[Z] > flown) flown = r[Z];
-  const cut = solid ? cutAt ?? Infinity : Infinity;
-  const highest = !from ? -Infinity : solid ? from.z0 + from.nz * from.res : from.top;      // of all obstacles
+  const cut = cutAt ?? Infinity;
+  const highest = !from ? -Infinity : solid ? from.z0 + from.nz * from.res : Math.max(from.top, shown.map?.top ?? 0);      // of all obstacles
   const base = Math.floor(floor * 5) / 5, least = Math.max(fence ? Math.max(fence.z[1] * 1.08, flown) : Math.max(2, flown * 1.1), solid ? highest : 0);
   const top = base + Math.ceil((least - base) * 5 - 0.01) / 5;
   flown = Math.max(flown, floor + 1);
@@ -633,8 +650,8 @@ function drawMap() {
     for (let x = Math.ceil(left / step) * step; at(x, 0)[0] < w; x += step) { const px = Math.round(at(x, 0)[0]) + 0.5; c.moveTo(px, 0); c.lineTo(px, h); }
     for (let y = Math.floor(top / step) * step; at(0, y)[1] < h; y -= step) { const py = Math.round(at(0, y)[1]) + 0.5; c.moveTo(0, py); c.lineTo(w, py); }
     c.stroke();
-    if (shown.map) {
-      const m = shown.map;
+    const m = flatMap();
+    if (m) {
       c.imageSmoothingEnabled = false;
       c.drawImage(mapImage(m), ...at(m.x0, m.y0 + m.h * m.res), m.w * m.res * view.k, m.h * m.res * view.k);
     }
@@ -643,8 +660,8 @@ function drawMap() {
       c.strokeStyle = css['ink-2']; c.lineWidth = 1.5; c.setLineDash([6, 4]); c.strokeRect(...rect(0));
       c.lineWidth = 1; c.setLineDash([]); c.strokeStyle = css.axis; c.strokeRect(...rect(fence.soft));
     }
-    c.strokeStyle = css.ink; c.lineWidth = 2; c.beginPath(); c.moveTo(12, h - 12); c.lineTo(12 + step * view.k, h - 12); c.stroke();
-    label(`${step} m`, 12, h - 19);
+    c.strokeStyle = css.ink; c.lineWidth = 2; c.beginPath(); c.moveTo(48, h - 12); c.lineTo(48 + step * view.k, h - 12); c.stroke();
+    label(`${step} m`, 48, h - 19);
   }
 
   const part = solid ? 'cells' : 'map';
@@ -753,12 +770,18 @@ function drawHeight() {
   c.globalAlpha = 0.25; c.fillRect(left, sy(top), 8, shownTop - sy(top)); c.globalAlpha = 1;
   c.strokeStyle = css.axis; c.lineWidth = 3; c.beginPath(); c.moveTo(left, sy(floor)); c.lineTo(w, sy(floor)); c.stroke();
   if (fence) { c.strokeStyle = css['ink-2']; c.lineWidth = 1.5; c.setLineDash([6, 4]); c.beginPath(); c.moveTo(left, sy(fence.z[1])); c.lineTo(w, sy(fence.z[1])); c.stroke(); c.setLineDash([]); }
-  if (solid) {
-    const text = open ? 'No cut' : `Cut ${cut.toFixed(1)} m`, slider = $('cut'), y = Math.round(shownTop) + 0.5;
-    slider.min = base; slider.max = top; slider.value = Math.min(cut, top);
-    slider.setAttribute('aria-valuetext', text);
+  const height = Math.min(solid ? cut : cutAt ?? shown.map?.top ?? top, top), slider = $(solid ? 'cut' : 'level');
+  const text = !solid ? `Up to ${height.toFixed(1)} m` : open ? 'No cut' : `Cut ${height.toFixed(1)} m`;
+  slider.min = base; slider.max = top; slider.value = height;
+  slider.setAttribute('aria-valuetext', text);
+  $('slice').hidden = solid || !shown.map;
+  $('slice').className = cutAt === null ? '' : 'set';
+  setText(document.querySelector('#slice span'), text);
+  document.querySelector('#slice span').style.top = `${sy(height) - 19}px`;
+  if (solid || cutAt !== null) {
+    const y = Math.round(shownTop) + 0.5;
     c.strokeStyle = css.ink; c.lineWidth = 1; c.beginPath(); c.moveTo(left, y); c.lineTo(w, y); c.stroke();
-    c.textAlign = 'right'; c.lineWidth = 3; c.strokeStyle = css.surface; c.strokeText(text, w, y - 5); c.fillStyle = css.ink; c.fillText(text, w, y - 5); c.textAlign = 'left';
+    if (solid) { c.textAlign = 'right'; c.lineWidth = 3; c.strokeStyle = css.surface; c.strokeText(text, w, y - 5); c.fillStyle = css.ink; c.fillText(text, w, y - 5); c.textAlign = 'left'; }
   }
   if (f?.goal) { c.strokeStyle = css.ink; c.lineWidth = 2; c.beginPath(); c.arc(w - 8, sy(f.goal[2]), 4, 0, 7); c.stroke(); }
   if (here) {
@@ -966,8 +989,10 @@ function setView(mode) {
 function setWindow(seconds) { windowS = seconds; press(windowButtons, windowButtons.find((b) => +b.dataset.window === seconds)); draw(); }
 viewButtons.forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
 formViews.forEach((b, i) => b.addEventListener('click', () => setSolid(Boolean(i))));
-$('cut').addEventListener('input', ({ target: { value, max } }) => { cutAt = +value < +max ? +value : null; draw(); });
-$('cut').addEventListener('dblclick', () => { cutAt = null; draw(); });
+for (const slider of [$('cut'), $('level')]) {
+  slider.addEventListener('input', ({ target: { value, max } }) => { cutAt = solid && +value >= +max ? null : +value; fetchPart('cells'); draw(); });
+  slider.addEventListener('dblclick', () => { cutAt = null; draw(); });
+}
 $('mapping').addEventListener('change', (e) => { mapping = e.target.value; kept.setItem('mapping', mapping); draw(); });
 for (const cam of cameras) {
   cam.button.addEventListener('click', () => showCamera(cam, !cam.on));
