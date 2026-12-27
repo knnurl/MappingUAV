@@ -145,13 +145,14 @@ const flightName = (name) => {
 };
 
 async function listFlights() {
-  const select = $('source'), chosen = select.value;
+  const select = $('source');
   let flights;
   try { flights = await getJson(ALONE ? 'flights.json' : 'api/flights'); } catch { return; }
   const options = liveServer ? [new Option('Live', '')] : [new Option('Choose a flight', '')];
   const group = document.createElement('optgroup');
   group.label = flights.length ? 'Recorded flights' : 'No recorded flights yet';
   group.append(...flights.map((f) => new Option(flightName(f.name), f.name)));
+  const chosen = select.value;             // now, not before the answer: a flight may have been opened meanwhile
   select.replaceChildren(...options, group);
   select.value = chosen;
 }
@@ -161,7 +162,6 @@ async function openNewest() {
   liveServer = false;
   await listFlights();
   await openFlight($('source').options[1]?.value || '');
-  if (ALONE && rec) seek((rec.rows[0][T] + rec.rows[rec.rows.length - 1][T]) / 2);        // who follows a link sees something at once
 }
 
 async function openFlight(name) {
@@ -171,6 +171,7 @@ async function openFlight(name) {
     rec = null;
   } else {
     setText($('link'), 'Loading');
+    if (!rec) draw();
     const response = await fetch(`${ALONE ? '' : 'api/'}flights/${name}`);
     if ($('source').value !== name) return;             // another one was chosen meanwhile
     const next = { name, hello: live.hello, frames: [], rows: [], parts: { map: [], cells: [] }, source: {}, allAlerts: [], map: null, cells: null };
@@ -185,8 +186,9 @@ async function openFlight(name) {
     }
     if (!next.frames.length) { setText($('link'), 'This recording is empty'); return; }
     rec = next;
-    play.t = rec.rows[0][T];
-    $('seek').max = rec.rows[rec.rows.length - 1][T] - play.t;
+    const start = rec.rows[0][T];
+    $('seek').max = rec.rows[rec.rows.length - 1][T] - start;
+    play.t = start + 3;                                 // by then there is a map
   }
   shown = rec || live;
   $('player').hidden = !rec;
@@ -264,7 +266,7 @@ function drawStatus() {
   if (rec) { link.dataset.level = 'rec'; setText(link, 'Recording, not live'); }
   else if (lost) { link.dataset.level = 'bad'; setText(link, `No data for ${waited.toFixed(0)} s`); }
   else if (f) { link.dataset.level = 'ok'; setText(link, 'Live'); }
-  let [level, title, detail, action] = f ? f.verdict : ['off', liveServer ? 'Connecting' : 'No recording open', '', ''];
+  let [level, title, detail, action] = f ? f.verdict : ['off', liveServer ? 'Connecting' : $('source').value ? 'Loading the flight' : 'No recording open', '', ''];
   if (lost) {
     level = 'lost';
     title = f ? `No connection for ${waited.toFixed(0)} s: everything here is old` : 'No connection to the drone\'s computer';
@@ -616,8 +618,9 @@ function drawMap() {
   const fence = shown.hello?.fence;
 
   if (solid) {
-    const [x0, y0, x1, y1] = fitBox();
-    scene.draw(cam, shown.cells, { cut, scale, floorZ: floor, area: [x0 - 6, y0 - 6, x1 + 6, y1 + 6], css });
+    const [x0, y0, x1, y1] = fitBox(), v = shown.cells, area = [x0 - 6, y0 - 6, x1 + 6, y1 + 6];
+    if (v) [v.x0, v.y0, v.x0 + v.nx * v.res, v.y0 + v.ny * v.res].forEach((edge, i) => { area[i] = i < 2 ? Math.min(area[i], edge) : Math.max(area[i], edge); });      // under the whole map
+    scene.draw(cam, v, { cut, scale, floorZ: floor, area, css });
     if (fence) {
       const corners = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([i, j]) => [fence.x[i], fence.y[j]]);
       c.strokeStyle = css['ink-2']; c.lineWidth = 1; c.setLineDash([6, 4]);
@@ -644,6 +647,8 @@ function drawMap() {
     label(`${step} m`, 12, h - 19);
   }
 
+  const part = solid ? 'cells' : 'map';
+  if (rec && !rec.source[part]) { c.textAlign = 'center'; label(rec.parts[part].some(([, value]) => value) ? 'No obstacle map yet' : 'No obstacle map in this recording', w / 2, h - 14); c.textAlign = 'left'; }
   if (solid) drawPath(c, (x, y) => at(x, y, floor), 0.3);         // its shadow on the floor
   drawPath(c, at, 1);
   c.strokeStyle = css.ink; c.lineWidth = 1.5;

@@ -115,11 +115,12 @@ precision highp float;
 in vec2 place;
 uniform vec3 line;
 out vec4 pixel;
-void main() {
-  vec2 size = fwidth(place), away = abs(fract(place - 0.5) - 0.5) / size;
-  float a = (1.0 - min(min(away.x, away.y), 1.0)) * smoothstep(0.35, 0.1, max(size.x, size.y));
-  pixel = vec4(line, 1) * a;
-}`];
+float lines(float every) {      // each direction fades where its own lines would run together
+  vec2 at = place / every, size = fwidth(at), on = 1.0 - min(abs(fract(at - 0.5) - 0.5) / size, 1.0), a = on * smoothstep(0.35, 0.1, size);
+  return max(a.x, a.y);
+}
+void main() { pixel = vec4(line, 1) * max(lines(1.0), lines(5.0)); }       // far away the lines every 5 m are left
+`];
 
 class Scene {
   /** gl is null on a device without WebGL 2. */
