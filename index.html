@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html data-recordings lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drone</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1l6 14-6-3.5L2 15z' fill='%23257de0'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg class="sprite" aria-hidden="true">
+  <symbol id="i-ok" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" class="shape"/><path d="M4.8 8.3l2.2 2.2 4.2-4.8" class="mark"/></symbol>
+  <symbol id="i-note" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" class="shape"/><path d="M8 7.4v4M8 4.6v.2" class="mark"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 1.2l7.2 13.3H.8z" class="shape"/><path d="M8 6v4M8 12.2v.2" class="mark"/></symbol>
+  <symbol id="i-bad" viewBox="0 0 16 16"><path d="M5 .8h6L15.200 5v6L11 15.200H5L.8 11V5z" class="shape"/><path d="M5.500 5.500l5 5M10.500 5.500l-5 5" class="mark"/></symbol>
+  <symbol id="i-off" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.200" class="ring"/></symbol>
+</svg>
+
+<header>
+  <h1>Drone</h1>
+  <label class="field"><span>Show</span>
+    <select id="source"><option value="">Live</option></select></label>
+  <span id="link" class="link"></span>
+  <section id="verdict" data-level="off" role="status">
+    <svg class="icon"><use href="#i-off"/></svg>
+    <div><h2>Connecting</h2><p><b></b> <span></span></p></div>
+  </section>
+  <a href="videos.html" style="color: inherit">Videos</a>
+  <span id="viewonly" title="No commander runs on the drone's computer, so this page only shows.">View only</span>
+  <button id="theme" type="button">Dark</button>
+</header>
+
+<main>
+  <section id="mapcard" class="card">
+    <div class="bar">
+      <h3>Map</h3>
+      <div class="group" role="group" aria-label="Seen from">
+        <button type="button" id="flat" aria-pressed="true">From above</button>
+        <button type="button" id="solid" aria-pressed="false">3D</button>
+      </div>
+      <label class="field"><span>Colours</span>
+        <select id="mapping" title="Which heights the colours, red to purple, are spread over">
+          <option value="smart" title="Most colours where the shown obstacles and the flown path are">Smart</option>
+          <option value="cut" title="Even steps from the floor to the cut">Floor to cut</option>
+          <option value="full" title="Even steps from the floor to the top of the map; the cut does not change them">Full height</option>
+          <option value="drone" title="From 1 m below the drone to 1 m above it; green is its own height">Near drone</option>
+        </select>
+      </label>
+      <span class="grow"></span>
+      <div class="field" id="cameras"><span>Camera</span><div class="group" role="group" aria-label="Cameras">
+        <button type="button" data-camera="front" aria-pressed="false">Front</button>
+        <button type="button" data-camera="down" aria-pressed="false">Down</button>
+      </div></div>
+      <div class="group" role="group" aria-label="Map view">
+        <button type="button" data-view="fit" aria-pressed="true">Flight area</button>
+        <button type="button" data-view="follow" aria-pressed="false">Follow drone</button>
+      </div>
+      <div class="group" role="group" aria-label="Zoom">
+        <button type="button" data-zoom="1.4" aria-label="Closer">+</button>
+        <button type="button" data-zoom="0.714" aria-label="Farther">−</button>
+      </div>
+    </div>
+    <div class="stage">
+      <div id="view">
+        <canvas id="gl" aria-hidden="true" hidden></canvas>
+        <canvas id="map" role="img" aria-label="Map of obstacles, fence, path and drone"></canvas>
+      </div>
+      <div id="column">
+        <canvas id="height" role="img" aria-label="Height between floor and ceiling limit"></canvas>
+        <input type="range" id="cut" step="0.2" aria-label="Cut above" title="Cut above this height: drag. Double-click: no cut" hidden>
+      </div>
+      <div id="pictures">
+        <figure id="camera-front" title="Click: larger or smaller" hidden><img alt="Front camera"><p></p></figure>
+        <figure id="camera-down" title="Click: larger or smaller" hidden><img alt="Down camera"><p></p></figure>
+      </div>
+      <div id="where" class="where"></div>
+    </div>
+    <ul id="legend">
+      <li><i class="line path"></i>Flown path</li>
+      <li data-if="map">Obstacles by height: <span id="scale-low" class="num"></span><i class="ramp"></i><span id="scale-high" class="num"></span></li>
+      <li data-if="faint">Faint: not at the drone's height</li>
+      <li data-if="goal"><i class="dot goal"></i>Goal</li>
+      <li data-if="fence"><i class="line fence"></i>Fence</li>
+      <li data-if="land"><i class="dot land"></i>Landing place</li>
+    </ul>
+  </section>
+
+  <aside>
+    <dl id="tiles">
+      <div><dt>Height</dt><dd id="t-height">–</dd><dd class="sub" id="s-height"></dd></div>
+      <div><dt>Speed</dt><dd id="t-speed">–</dd><dd class="sub" id="s-speed"></dd></div>
+      <div><dt>Battery</dt><dd id="t-battery">–</dd><dd class="sub" id="s-battery"></dd></div>
+      <div><dt>Mode</dt><dd id="t-mode">–</dd><dd class="sub" id="s-mode"></dd></div>
+      <div><dt>Flight time</dt><dd id="t-time">–</dd><dd class="sub" id="s-time"></dd></div>
+    </dl>
+    <section id="control" class="card" hidden>
+      <div class="bar">
+        <h3>Control</h3><span id="c-who"></span><span class="grow"></span>
+        <button type="button" id="c-take">Take control</button>
+      </div>
+      <div id="c-air" hidden>
+        <div id="c-bar"><button type="button" id="c-stop" class="stop">Stop</button><button type="button" id="c-land">Land</button></div>
+        <button type="button" id="c-force" class="wide" hidden>Land here anyway</button>
+        <div class="ask"><label>Height <input type="number" id="c-z" value="1.0" min="0.3" max="3" step="0.1"> m</label>
+          <button type="button" id="c-fly">Fly there</button></div>
+        <button type="button" id="c-explore" class="wide">Explore by itself</button>
+      </div>
+      <div id="c-ground">
+        <button type="button" id="c-restart" class="wide">Restart Aerostack2 and check</button>
+        <button type="button" id="c-check" class="wide">Only check</button>
+        <div class="ask"><label>Height <input type="number" id="c-height" value="0.8" min="0.3" max="3" step="0.1"> m</label>
+          <button type="button" id="c-takeoff">Take off</button></div>
+      </div>
+      <p id="c-hint" role="status"></p>
+      <div id="c-result" hidden>
+        <div class="row"><svg class="icon"><use href="#i-off"/></svg><b></b></div>
+        <ul id="c-failed"></ul>
+        <details><summary>All checks</summary><ul id="c-rows"></ul></details>
+      </div>
+      <details id="c-software"><summary>Software</summary><div></div></details>
+      <p id="c-answer" role="status"></p>
+    </section>
+    <section id="systems" class="card"><h3>Systems</h3></section>
+  </aside>
+
+  <section id="messages" class="card">
+    <h3>Messages</h3>
+    <ol id="alerts"></ol>
+  </section>
+
+  <section id="timeline" class="card">
+    <div class="bar">
+      <h3>Timeline</h3>
+      <div id="player" hidden>
+        <button type="button" id="play">Play</button>
+        <select id="rate" aria-label="Playback speed">
+          <option value="1">1×</option><option value="5" selected>5×</option><option value="20">20×</option>
+        </select>
+        <input type="range" id="seek" min="0" max="1" step="0.5" value="0" aria-label="Time in the recording">
+        <span id="clock" class="num"></span>
+      </div>
+      <span class="grow"></span>
+      <div class="group" id="windows" role="group" aria-label="Time shown">
+        <button type="button" data-window="120" aria-pressed="false">2 min</button>
+        <button type="button" data-window="600" aria-pressed="true">10 min</button>
+        <button type="button" data-window="0" aria-pressed="false">All</button>
+      </div>
+      <div class="group" role="group" aria-label="Form">
+        <button type="button" data-form="chart" aria-pressed="true">Chart</button>
+        <button type="button" data-form="table" aria-pressed="false">Table</button>
+      </div>
+      <button type="button" id="csv">Save CSV</button>
+    </div>
+    <div id="chartbox"><canvas id="chart" tabindex="0" role="img"
+      aria-label="Who is flying, height, speed, distance between LiDAR and PX4 position, and battery over time. The table shows the same numbers."></canvas></div>
+    <div id="tablebox" hidden><table>
+      <thead><tr><th>Time</th><th>Mode</th><th>x m</th><th>y m</th><th>Height m</th><th>Speed m/s</th>
+        <th>LiDAR to PX4 m</th><th>Battery %</th></tr></thead><tbody></tbody></table></div>
+    <div id="tip" hidden></div>
+  </section>
+</main>
+<script src="scene.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
